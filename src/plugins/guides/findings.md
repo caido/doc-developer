@@ -82,6 +82,27 @@ export function init(sdk: SDK<API>) {
 }
  ```
 
+## Listening for Created Findings
+
+To react when a finding is created, register `sdk.events.onFindingCreated()` in your backend plugin. The callback is called asynchronously and cannot modify the finding.
+
+See [Handle Backend Events](/plugins/guides/backend_events.md) for a complete example, and [`onFindingCreated()`](/plugins/reference/sdks/backend/events.md#onfindingcreated) for the API reference.
+
+This callback logs the title and ID of each new finding.
+
+``` ts
+import type { DefineAPI, SDK } from "caido:plugin";
+import type { Finding } from "caido:utils";
+
+export type API = DefineAPI<{}>;
+
+export function init(sdk: SDK<API>) {
+  sdk.events.onFindingCreated((sdk, finding: Finding) => {
+    sdk.console.log(`Finding created: ${finding.getTitle()} (${finding.getId()})`);
+  });
+}
+```
+
 ## The Result
 
 <img alt="Finding alert." src="/_images/findings.png" centered />
