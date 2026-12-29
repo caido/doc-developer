@@ -88,6 +88,14 @@ To react when a finding is created, register `sdk.events.onFindingCreated()` in 
 
 See [Handle Backend Events](/plugins/guides/backend_events.md) for a complete example, and [`onFindingCreated()`](/plugins/reference/sdks/backend/events.md#onfindingcreated) for the API reference.
 
+## The Result
+
+<img alt="Finding alert." src="/_images/findings.png" centered />
+
+## Examples
+
+### Logging Created Findings
+
 This callback logs the title and ID of each new finding.
 
 ``` ts
@@ -102,7 +110,3 @@ export function init(sdk: SDK<API>) {
   });
 }
 ```
-
-## The Result
-
-<img alt="Finding alert." src="/_images/findings.png" centered />

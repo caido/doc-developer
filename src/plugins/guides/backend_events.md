@@ -70,7 +70,9 @@ The `finding` argument is a [`Finding`](/plugins/reference/sdks/backend/findings
 
 For more on creating findings, see [Use Findings](/plugins/guides/findings.md). For the full API, see [`onFindingCreated()`](/plugins/reference/sdks/backend/events.md#onfindingcreated).
 
-### /packages/backend/src/index.ts
+## Examples
+
+### Logging Newly Created Findings
 
 This backend plugin logs the ID, title, reporter, and request ID of every newly created finding.
 
@@ -88,8 +90,6 @@ export function init(sdk: SDK<API>) {
   });
 }
 ```
-
-## The Result
 
 ``` txt
 Finding created: Success Response 200 (12) by Response Logger Plugin on request 42
