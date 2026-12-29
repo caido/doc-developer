@@ -90,6 +90,10 @@ export const guidesSidebar: DefaultTheme.SidebarItem[] = [
             link: "/plugins/guides/frontend_storage",
           },
           {
+            text: "Store Plugin Settings",
+            link: "/plugins/guides/kv",
+          },
+          {
             text: "Access Static Assets",
             link: "/plugins/guides/assets",
           },
@@ -205,6 +209,10 @@ export const guidesSidebar: DefaultTheme.SidebarItem[] = [
       {
         text: "Data Storage",
         items: [
+          {
+            text: "Store Plugin Settings",
+            link: "/plugins/guides/kv",
+          },
           {
             text: "Store Data in SQLite",
             link: "/plugins/guides/sqlite",
