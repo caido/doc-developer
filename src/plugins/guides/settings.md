@@ -2,6 +2,8 @@
 
 The Settings SDK allows you to add custom settings pages to Caido's settings interface. This is useful for providing plugin-specific configuration options that users can access through the main settings menu.
 
+Persist the values from those pages with [`sdk.kv`](/plugins/guides/kv.md) so the frontend and backend can share them, and so exportable keys can be transferred between Caido instances.
+
 ## Adding a Settings Page
 
 To add a custom settings page, use the `addToSlot` method with the `SettingsSlot.PluginsSection` slot:
@@ -12,7 +14,9 @@ import { SettingsSlot } from "@caido/sdk-frontend";
 sdk.settings.addToSlot(SettingsSlot.PluginsSection, {
   type: "Custom",
   name: "My Plugin Settings",
-  definition: MySettingsComponent,
+  definition: {
+    component: MySettingsComponent,
+  },
 });
 ```
 
@@ -21,15 +25,20 @@ sdk.settings.addToSlot(SettingsSlot.PluginsSection, {
 The settings slot content requires:
 - `type` - Must be `"Custom"`
 - `name` - The display name shown in the settings sidebar
-- `definition` - Your Vue component definition
+- `definition.component` - Your Vue component
 
 ## Settings Component
 
-Your settings component is a standard Vue component that will be rendered in the settings page. You can use any Vue features and Caido SDK methods:
+Your settings component is a standard Vue component that will be rendered in the settings page. You can use any Vue features and Caido SDK methods.
+
+This component saves a single setting with `sdk.kv.set()`:
 
 ```vue
 <script setup lang="ts">
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
 import { ref } from "vue";
+
 import type { Caido } from "@caido/sdk-frontend";
 
 const props = defineProps<{
@@ -38,34 +47,22 @@ const props = defineProps<{
 
 const settingValue = ref("default");
 
-const saveSettings = () => {
-  // Save settings using storage SDK
-  props.sdk.storage.set({ mySetting: settingValue.value });
+const saveSettings = async () => {
+  await props.sdk.kv.set("settings", { mySetting: settingValue.value });
   props.sdk.window.showToast("Settings saved", { variant: "success" });
 };
 </script>
 
 <template>
-  <div class="p-4">
-    <h2 class="text-lg font-bold mb-4">My Plugin Settings</h2>
-    
-    <div class="mb-4">
-      <label class="block mb-2">
-        Setting Value:
-        <input
-          v-model="settingValue"
-          type="text"
-          class="w-full p-2 border rounded mt-1"
-        />
-      </label>
-    </div>
-    
-    <button
-      @click="saveSettings"
-      class="px-4 py-2 bg-blue-500 text-white rounded"
-    >
-      Save Settings
-    </button>
+  <div class="flex flex-col gap-4 p-4">
+    <h2 class="text-lg font-bold">My Plugin Settings</h2>
+
+    <label class="flex flex-col gap-2">
+      Setting Value
+      <InputText v-model="settingValue" />
+    </label>
+
+    <Button label="Save Settings" @click="saveSettings" />
   </div>
 </template>
 ```
@@ -80,12 +77,38 @@ Currently, the Settings SDK provides one slot:
 
 ### Simple Settings Page
 
-This example creates a basic settings page with a text input and save button:
+This example creates a basic settings page with a text input and save button. Define the `settings` key during plugin initialization, then load and save it from the Vue component.
+
+Call `sdk.kv.define()` only once per key. The frontend call below is for plugins without a backend. If the backend already defines `settings`, omit this call. See [Storing Plugin Settings](/plugins/guides/kv.md).
+
+```ts
+import { SettingsSlot } from "@caido/sdk-frontend";
+import type { Caido } from "@caido/sdk-frontend";
+
+import MySettings from "./MySettings.vue";
+
+export const init = async (sdk: Caido) => {
+  await sdk.kv.define("settings", { exportable: true });
+
+  sdk.settings.addToSlot(SettingsSlot.PluginsSection, {
+    type: "Custom",
+    name: "My Plugin",
+    definition: {
+      component: MySettings,
+    },
+  });
+};
+```
+
+The settings component reads the saved API key on mount and writes it back when the user clicks **Save**:
 
 ```vue
 <!-- MySettings.vue -->
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
+import { onMounted, ref } from "vue";
+
 import type { Caido } from "@caido/sdk-frontend";
 
 const props = defineProps<{
@@ -93,199 +116,220 @@ const props = defineProps<{
 }>();
 
 const apiKey = ref("");
+const loading = ref(true);
+const loadError = ref(false);
 
-onMounted(() => {
-  // Load saved settings
-  const saved = props.sdk.storage.get() as { apiKey?: string } | null;
-  if (saved?.apiKey) {
-    apiKey.value = saved.apiKey;
+const loadSettings = async () => {
+  loading.value = true;
+  loadError.value = false;
+
+  try {
+    const saved = await props.sdk.kv.get<{ apiKey?: string }>("settings");
+    if (saved?.apiKey) {
+      apiKey.value = saved.apiKey;
+    }
+  } catch {
+    loadError.value = true;
+  } finally {
+    loading.value = false;
   }
-});
+};
 
-const save = () => {
-  props.sdk.storage.set({ apiKey: apiKey.value });
+onMounted(loadSettings);
+
+const save = async () => {
+  if (loading.value || loadError.value) {
+    return;
+  }
+
+  await props.sdk.kv.set("settings", { apiKey: apiKey.value });
   props.sdk.window.showToast("API key saved", { variant: "success" });
 };
 </script>
 
 <template>
-  <div class="p-6 space-y-4">
+  <div class="flex flex-col gap-4 p-6">
     <h2 class="text-xl font-bold">My Plugin Configuration</h2>
-    
-    <div>
-      <label class="block mb-2 font-medium">
-        API Key:
-        <input
-          v-model="apiKey"
-          type="password"
-          placeholder="Enter your API key"
-          class="w-full p-2 mt-1 border border-gray-600 rounded bg-gray-800 text-white"
-        />
-      </label>
-    </div>
-    
-    <button
+
+    <p v-if="loadError">Could not load settings.</p>
+    <Button v-if="loadError" label="Retry" @click="loadSettings" />
+
+    <label class="flex flex-col gap-2 font-medium">
+      API Key
+      <InputText
+        v-model="apiKey"
+        type="password"
+        placeholder="Enter your API key"
+        :disabled="loading || loadError"
+      />
+    </label>
+
+    <Button
+      label="Save"
+      :disabled="loading || loadError"
       @click="save"
-      class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded"
-    >
-      Save
-    </button>
+    />
   </div>
 </template>
 ```
 
+### Advanced Settings with Multiple Options
+
+This example creates a settings page with multiple configuration options and persists the whole object under one exportable key.
+
+Call `sdk.kv.define()` only once per key. The frontend call below is for plugins without a backend. If the backend already defines `settings`, omit this call.
+
 ```ts
-import type { Caido } from "@caido/sdk-frontend";
 import { SettingsSlot } from "@caido/sdk-frontend";
-import MySettings from "./MySettings.vue";
+import type { Caido } from "@caido/sdk-frontend";
 
-export type CaidoSDK = Caido;
+import AdvancedSettings from "./AdvancedSettings.vue";
 
-export const init = (sdk: CaidoSDK) => {
+export const init = async (sdk: Caido) => {
+  await sdk.kv.define("settings", { exportable: true });
+
   sdk.settings.addToSlot(SettingsSlot.PluginsSection, {
     type: "Custom",
-    name: "My Plugin",
-    definition: MySettings,
+    name: "Advanced Plugin",
+    definition: {
+      component: AdvancedSettings,
+    },
   });
 };
 ```
 
-### Advanced Settings with Multiple Options
-
-This example creates a more complex settings page with multiple configuration options:
+The component keeps a local copy of the settings, loads any saved values on mount, and writes the object back with `sdk.kv.set()`:
 
 ```vue
 <!-- AdvancedSettings.vue -->
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import Button from "primevue/button";
+import Checkbox from "primevue/checkbox";
+import InputNumber from "primevue/inputnumber";
+import Select from "primevue/select";
+import { onMounted, ref } from "vue";
+
 import type { Caido } from "@caido/sdk-frontend";
 
 const props = defineProps<{
   sdk: Caido;
 }>();
 
-interface Settings {
+type Settings = {
   enabled: boolean;
   theme: "light" | "dark" | "auto";
   timeout: number;
   notifications: boolean;
-}
+};
 
-const settings = ref<Settings>({
+const defaultSettings: Settings = {
   enabled: true,
   theme: "auto",
   timeout: 5000,
   notifications: true,
-});
+};
 
-onMounted(() => {
-  const saved = props.sdk.storage.get() as Settings | null;
-  if (saved) {
-    settings.value = { ...settings.value, ...saved };
+const settings = ref<Settings>({ ...defaultSettings });
+const loading = ref(true);
+const loadError = ref(false);
+
+const loadSettings = async () => {
+  loading.value = true;
+  loadError.value = false;
+
+  try {
+    const saved = await props.sdk.kv.get<Settings>("settings");
+    if (saved) {
+      settings.value = { ...settings.value, ...saved };
+    }
+  } catch {
+    loadError.value = true;
+  } finally {
+    loading.value = false;
   }
-});
+};
 
-const save = () => {
-  props.sdk.storage.set(settings.value);
+onMounted(loadSettings);
+
+const save = async () => {
+  if (loading.value || loadError.value) {
+    return;
+  }
+
+  await props.sdk.kv.set("settings", settings.value);
   props.sdk.window.showToast("Settings saved", { variant: "success" });
 };
 
 const reset = () => {
-  settings.value = {
-    enabled: true,
-    theme: "auto",
-    timeout: 5000,
-    notifications: true,
-  };
+  if (loading.value || loadError.value) {
+    return;
+  }
+
+  settings.value = { ...defaultSettings };
   save();
 };
 </script>
 
 <template>
-  <div class="p-6 space-y-6">
+  <div class="flex flex-col gap-6 p-6">
     <h2 class="text-xl font-bold">Advanced Plugin Settings</h2>
-    
-    <div class="space-y-4">
-      <div class="flex items-center justify-between">
-        <label class="font-medium">Enable Plugin</label>
-        <input
+
+    <p v-if="loadError">Could not load settings.</p>
+    <Button v-if="loadError" label="Retry" @click="loadSettings" />
+
+    <div class="flex flex-col gap-4">
+      <label class="flex items-center justify-between">
+        Enable Plugin
+        <Checkbox
           v-model="settings.enabled"
-          type="checkbox"
-          class="w-4 h-4"
+          binary
+          :disabled="loading || loadError"
         />
-      </div>
-      
-      <div>
-        <label class="block mb-2 font-medium">Theme</label>
-        <select
+      </label>
+
+      <label class="flex flex-col gap-2 font-medium">
+        Theme
+        <Select
           v-model="settings.theme"
-          class="w-full p-2 border border-gray-600 rounded bg-gray-800 text-white"
-        >
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-          <option value="auto">Auto</option>
-        </select>
-      </div>
-      
-      <div>
-        <label class="block mb-2 font-medium">
-          Timeout (ms): {{ settings.timeout }}
-        </label>
-        <input
-          v-model.number="settings.timeout"
-          type="range"
-          min="1000"
-          max="30000"
-          step="1000"
-          class="w-full"
+          :options="['light', 'dark', 'auto']"
+          :disabled="loading || loadError"
         />
-      </div>
-      
-      <div class="flex items-center justify-between">
-        <label class="font-medium">Enable Notifications</label>
-        <input
+      </label>
+
+      <label class="flex flex-col gap-2 font-medium">
+        Timeout (ms): {{ settings.timeout }}
+        <InputNumber
+          v-model="settings.timeout"
+          :min="1000"
+          :max="30000"
+          :step="1000"
+          :disabled="loading || loadError"
+        />
+      </label>
+
+      <label class="flex items-center justify-between">
+        Enable Notifications
+        <Checkbox
           v-model="settings.notifications"
-          type="checkbox"
-          class="w-4 h-4"
+          binary
+          :disabled="loading || loadError"
         />
-      </div>
+      </label>
     </div>
-    
+
     <div class="flex gap-2">
-      <button
+      <Button
+        label="Save"
+        :disabled="loading || loadError"
         @click="save"
-        class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded"
-      >
-        Save
-      </button>
-      <button
+      />
+      <Button
+        label="Reset to Defaults"
+        severity="secondary"
+        :disabled="loading || loadError"
         @click="reset"
-        class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded"
-      >
-        Reset to Defaults
-      </button>
+      />
     </div>
   </div>
 </template>
 ```
-
-```ts
-import type { Caido } from "@caido/sdk-frontend";
-import { SettingsSlot } from "@caido/sdk-frontend";
-import AdvancedSettings from "./AdvancedSettings.vue";
-
-export type CaidoSDK = Caido;
-
-export const init = (sdk: CaidoSDK) => {
-  sdk.settings.addToSlot(SettingsSlot.PluginsSection, {
-    type: "Custom",
-    name: "Advanced Plugin",
-    definition: AdvancedSettings,
-  });
-};
-```
-
-::: tip
-Settings pages are a great way to provide configuration options for your plugin. Use the Storage SDK to persist settings across sessions. See the [Frontend Storage](/plugins/guides/frontend_storage.md) guide for more information.
-:::
-

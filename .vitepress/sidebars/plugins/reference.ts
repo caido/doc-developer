@@ -46,6 +46,10 @@ export const referenceSidebar: DefaultTheme.SidebarItem[] = [
             link: "/plugins/reference/sdks/backend/hostedfile",
           },
           {
+            text: "KV",
+            link: "/plugins/reference/sdks/backend/kv",
+          },
+          {
             text: "Meta",
             link: "/plugins/reference/sdks/backend/meta",
           },
@@ -146,6 +150,10 @@ export const referenceSidebar: DefaultTheme.SidebarItem[] = [
           {
             text: "JSON",
             link: "/plugins/reference/sdks/frontend/json",
+          },
+          {
+            text: "KV",
+            link: "/plugins/reference/sdks/frontend/kv",
           },
           {
             text: "Log",
