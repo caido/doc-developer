@@ -13,7 +13,7 @@ Stored data needs to be JSON serializable.
 :::
 
 ::: info
-Although frontend storage actually exists in the backend, it is inaccessible by the backend component. To share persisted settings with the backend, use [Store Plugin Settings](/plugins/guides/kv.md). To share other data, [create and call a custom function](/plugins/guides/rpc.md).
+Although frontend storage actually exists in the backend, it is inaccessible by the backend component. To share persisted settings with the backend, use [Storing Plugin Settings](/plugins/guides/kv.md). To share other data, [create and call a custom function](/plugins/guides/rpc.md).
 :::
 
 ## User Preferences

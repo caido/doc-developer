@@ -90,7 +90,7 @@ export const guidesSidebar: DefaultTheme.SidebarItem[] = [
             link: "/plugins/guides/frontend_storage",
           },
           {
-            text: "Store Plugin Settings",
+            text: "Storing Plugin Settings",
             link: "/plugins/guides/kv",
           },
           {
@@ -210,7 +210,7 @@ export const guidesSidebar: DefaultTheme.SidebarItem[] = [
         text: "Data Storage",
         items: [
           {
-            text: "Store Plugin Settings",
+            text: "Storing Plugin Settings",
             link: "/plugins/guides/kv",
           },
           {

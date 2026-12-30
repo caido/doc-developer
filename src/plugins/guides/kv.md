@@ -1,4 +1,4 @@
-# Store Plugin Settings
+# Storing Plugin Settings
 
 Use `sdk.kv` to persist plugin settings in Caido's database. The same keys are available to the frontend and backend of a plugin package, and keys marked `exportable` can be transferred between Caido instances.
 
@@ -12,9 +12,45 @@ Values must be JSON serializable: strings, numbers, booleans, `null`, arrays, an
 
 Call `sdk.kv.define()` once per key before you read or write it. Set `exportable: true` for settings that users should be able to transfer between Caido instances.
 
-### /packages/backend/src/index.ts
+Define the key in the backend `init` function so it exists before either plugin surface uses it. If you skip `define()`, the first `set()` creates the key with default options. The default for `exportable` is `false`.
 
-Define the key in the backend `init` function so it exists before either plugin surface uses it:
+## Reading and Writing Settings
+
+Use `get()` to load a value and `set()` to save one. Both methods are available on the frontend and backend SDKs. `get()` returns `undefined` when the key has no stored value.
+
+When you log a loaded settings object, record a non-sensitive status such as whether an API key exists. Do not write credential fields to logs.
+
+## Deleting a Setting
+
+Call `del()` to remove a key-value pair. Deleting an undefined key is a no-op.
+
+## Sharing Settings Across Plugin Surfaces
+
+`sdk.kv` stores plugin package data, so a value written in the frontend is readable in the backend, and the reverse is also true. You do not need a custom RPC function just to share settings.
+
+::: info
+`sdk.storage` is frontend-only and is not visible to the backend. Use [Store Frontend Data](/plugins/guides/frontend_storage.md) for UI-only state, and `sdk.kv` when the backend must read the same values.
+:::
+
+## Subscribing to Setting Changes
+
+Use `on()` to react when a key is set or deleted. Frontend listeners also fire for writes from the backend, including writes made by the same plugin.
+
+Keep the listener active while the plugin needs those updates. Call `handle.stop()` during teardown, not immediately after registration. Log the key name or another non-sensitive status instead of serializing the full settings object.
+
+## Choosing a Storage Option
+
+Use `sdk.kv` for plugin settings and other small JSON values that should persist, be shared with the backend, or be exportable.
+
+- Use [`sdk.storage`](/plugins/guides/frontend_storage.md) for frontend-only UI state.
+- Use [SQLite](/plugins/guides/sqlite.md) when you need tables, queries, or larger structured datasets.
+- Use [Custom Settings Pages](/plugins/guides/settings.md) to add a settings UI. Persist the values on that page with `sdk.kv`.
+
+## Examples
+
+### Defining a Settings Key
+
+This backend `init` function defines an exportable `settings` key before either plugin surface reads or writes it. The file is `packages/backend/src/index.ts`.
 
 ```ts
 import type { DefineAPI, SDK } from "caido:plugin";
@@ -26,15 +62,9 @@ export async function init(sdk: SDK<API>) {
 }
 ```
 
-If you skip `define()`, the first `set()` creates the key with default options. The default for `exportable` is `false`.
+### Reading and Writing Settings from the Frontend
 
-## Reading and Writing Settings
-
-Use `get()` to load a value and `set()` to save one. Both methods are available on the frontend and backend SDKs.
-
-### /packages/frontend/src/index.ts
-
-This frontend snippet loads a saved API key, then writes an updated settings object:
+This frontend snippet loads a saved settings object, logs whether an API key is present, then writes an updated object. The file is `packages/frontend/src/index.ts`.
 
 ```ts
 type PluginSettings = {
@@ -43,44 +73,34 @@ type PluginSettings = {
 };
 
 const saved = await sdk.kv.get<PluginSettings>("settings");
-sdk.log.info(saved?.apiKey ?? "No API key saved");
+sdk.log.info(saved?.apiKey ? "API key is set" : "No API key saved");
 
 await sdk.kv.set("settings", {
-  apiKey: "sk_live_example",
+  apiKey: "your-api-key",
   enabled: true,
 });
 ```
 
-### /packages/backend/src/index.ts
+### Reading Settings from the Backend
 
-The backend uses the same key names and value shapes:
+The backend uses the same key names and value shapes. The file is `packages/backend/src/index.ts`.
 
 ```ts
 const saved = await sdk.kv.get<{ apiKey: string; enabled: boolean }>("settings");
 sdk.console.log(`Plugin enabled: ${saved?.enabled ?? false}`);
 ```
 
-`get()` returns `undefined` when the key has no stored value.
+### Deleting a Setting
 
-## Deleting a Setting
-
-Call `del()` to remove a key-value pair. Deleting an undefined key is a no-op.
-
-### /packages/frontend/src/index.ts
-
-This removes the stored settings object:
+This frontend call removes the stored settings object. The file is `packages/frontend/src/index.ts`.
 
 ```ts
 await sdk.kv.del("settings");
 ```
 
-## Sharing Settings Across Plugin Surfaces
+### Sharing Settings with the Backend
 
-`sdk.kv` stores plugin package data, so a value written in the frontend is readable in the backend, and the reverse is also true. You do not need a custom RPC function just to share settings.
-
-### /packages/backend/src/index.ts
-
-Read the current settings whenever the backend needs them:
+This backend plugin defines the `settings` key, then reads the current value when it needs it. The file is `packages/backend/src/index.ts`.
 
 ```ts
 export async function init(sdk: SDK<API>) {
@@ -93,35 +113,29 @@ export async function init(sdk: SDK<API>) {
 }
 ```
 
-::: info
-`sdk.storage` is frontend-only and is not visible to the backend. Use [Store Frontend Data](/plugins/guides/frontend_storage.md) for UI-only state, and `sdk.kv` when the backend must read the same values.
-:::
+### Subscribing to Setting Changes
 
-## Subscribing to Setting Changes
-
-Use `on()` to react when a key is set or deleted. Frontend listeners also fire for writes from the backend, including writes made by the same plugin.
-
-### /packages/frontend/src/index.ts
-
-This frontend listener updates local state when `settings` changes:
+This frontend listener stays active after registration and logs a non-sensitive status when `settings` changes. The file is `packages/frontend/src/index.ts`.
 
 ```ts
-const handle = sdk.kv.on("set", (key, value) => {
+const handle = sdk.kv.on("set", (key) => {
   if (key === "settings") {
-    sdk.log.info(`Settings updated: ${JSON.stringify(value)}`);
+    sdk.log.info("Settings updated");
   }
 });
+```
 
+Stop the listener during teardown, for example when the plugin unloads:
+
+```ts
 handle.stop();
 ```
 
-### /packages/backend/src/index.ts
-
-Backend listeners use the same event names:
+Backend listeners use the same event names. The file is `packages/backend/src/index.ts`.
 
 ```ts
-sdk.kv.on("set", (key, value) => {
-  sdk.console.log(`KV set: ${key}=${JSON.stringify(value)}`);
+sdk.kv.on("set", (key) => {
+  sdk.console.log(`KV set: ${key}`);
 });
 
 sdk.kv.on("delete", (key) => {
@@ -129,21 +143,11 @@ sdk.kv.on("delete", (key) => {
 });
 ```
 
-## Choosing a Storage Option
+### Building a Settings Page Backed by KV
 
-Use `sdk.kv` for plugin settings and other small JSON values that should persist, be shared with the backend, or be exportable.
+This example adds a custom settings page and saves the form values with `sdk.kv`. The inputs stay disabled until the initial read succeeds, and a retry path is shown if loading fails.
 
-- Use [`sdk.storage`](/plugins/guides/frontend_storage.md) for frontend-only UI state.
-- Use [SQLite](/plugins/guides/sqlite.md) when you need tables, queries, or larger structured datasets.
-- Use [Custom Settings Pages](/plugins/guides/settings.md) to add a settings UI. Persist the values on that page with `sdk.kv`.
-
-## Examples
-
-### Settings Page Backed by KV
-
-This example adds a custom settings page and saves the form values with `sdk.kv`.
-
-The frontend `init` function registers the settings page. Define the key here if the plugin has no backend:
+The frontend `init` function registers the settings page. Define the key here if the plugin has no backend. The file is `packages/frontend/src/index.ts`.
 
 ```ts
 import { SettingsSlot } from "@caido/sdk-frontend";
@@ -164,7 +168,7 @@ export const init = async (sdk: Caido) => {
 };
 ```
 
-The settings component loads the saved object on mount and writes it back when the user clicks **Save**:
+The settings component loads the saved object on mount and writes it back when the user clicks **Save**. The file is `packages/frontend/src/views/SettingsPage.vue`.
 
 ```vue
 <script setup lang="ts">
@@ -186,16 +190,33 @@ type PluginSettings = {
 
 const apiKey = ref("");
 const enabled = ref(true);
+const loading = ref(true);
+const loadError = ref(false);
 
-onMounted(async () => {
-  const saved = await props.sdk.kv.get<PluginSettings>("settings");
-  if (saved) {
-    apiKey.value = saved.apiKey;
-    enabled.value = saved.enabled;
+const loadSettings = async () => {
+  loading.value = true;
+  loadError.value = false;
+
+  try {
+    const saved = await props.sdk.kv.get<PluginSettings>("settings");
+    if (saved) {
+      apiKey.value = saved.apiKey;
+      enabled.value = saved.enabled;
+    }
+  } catch {
+    loadError.value = true;
+  } finally {
+    loading.value = false;
   }
-});
+};
+
+onMounted(loadSettings);
 
 const save = async () => {
+  if (loading.value || loadError.value) {
+    return;
+  }
+
   await props.sdk.kv.set("settings", {
     apiKey: apiKey.value,
     enabled: enabled.value,
@@ -208,24 +229,39 @@ const save = async () => {
   <div class="flex flex-col gap-4 p-6">
     <h2 class="text-lg font-bold">My Plugin Settings</h2>
 
+    <p v-if="loadError">Could not load settings.</p>
+    <Button v-if="loadError" label="Retry" @click="loadSettings" />
+
     <label class="flex flex-col gap-2">
       API Key
-      <InputText v-model="apiKey" type="password" />
+      <InputText
+        v-model="apiKey"
+        type="password"
+        :disabled="loading || loadError"
+      />
     </label>
 
     <label class="flex items-center gap-2">
-      <Checkbox v-model="enabled" binary />
+      <Checkbox
+        v-model="enabled"
+        binary
+        :disabled="loading || loadError"
+      />
       Enable plugin
     </label>
 
-    <Button label="Save" @click="save" />
+    <Button
+      label="Save"
+      :disabled="loading || loadError"
+      @click="save"
+    />
   </div>
 </template>
 ```
 
-### Backend Reader
+### Reading Saved Settings in the Backend
 
-This backend plugin defines the same `settings` key and logs whenever the frontend saves a new value:
+This backend plugin defines the same `settings` key and logs a non-sensitive status whenever the frontend saves a new value. The file is `packages/backend/src/index.ts`.
 
 ```ts
 import type { DefineAPI, SDK } from "caido:plugin";

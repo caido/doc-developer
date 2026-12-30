@@ -114,15 +114,32 @@ const props = defineProps<{
 }>();
 
 const apiKey = ref("");
+const loading = ref(true);
+const loadError = ref(false);
 
-onMounted(async () => {
-  const saved = await props.sdk.kv.get<{ apiKey?: string }>("settings");
-  if (saved?.apiKey) {
-    apiKey.value = saved.apiKey;
+const loadSettings = async () => {
+  loading.value = true;
+  loadError.value = false;
+
+  try {
+    const saved = await props.sdk.kv.get<{ apiKey?: string }>("settings");
+    if (saved?.apiKey) {
+      apiKey.value = saved.apiKey;
+    }
+  } catch {
+    loadError.value = true;
+  } finally {
+    loading.value = false;
   }
-});
+};
+
+onMounted(loadSettings);
 
 const save = async () => {
+  if (loading.value || loadError.value) {
+    return;
+  }
+
   await props.sdk.kv.set("settings", { apiKey: apiKey.value });
   props.sdk.window.showToast("API key saved", { variant: "success" });
 };
@@ -132,12 +149,24 @@ const save = async () => {
   <div class="flex flex-col gap-4 p-6">
     <h2 class="text-xl font-bold">My Plugin Configuration</h2>
 
+    <p v-if="loadError">Could not load settings.</p>
+    <Button v-if="loadError" label="Retry" @click="loadSettings" />
+
     <label class="flex flex-col gap-2 font-medium">
       API Key
-      <InputText v-model="apiKey" type="password" placeholder="Enter your API key" />
+      <InputText
+        v-model="apiKey"
+        type="password"
+        placeholder="Enter your API key"
+        :disabled="loading || loadError"
+      />
     </label>
 
-    <Button label="Save" @click="save" />
+    <Button
+      label="Save"
+      :disabled="loading || loadError"
+      @click="save"
+    />
   </div>
 </template>
 ```
@@ -197,20 +226,41 @@ const defaultSettings: Settings = {
 };
 
 const settings = ref<Settings>({ ...defaultSettings });
+const loading = ref(true);
+const loadError = ref(false);
 
-onMounted(async () => {
-  const saved = await props.sdk.kv.get<Settings>("settings");
-  if (saved) {
-    settings.value = { ...settings.value, ...saved };
+const loadSettings = async () => {
+  loading.value = true;
+  loadError.value = false;
+
+  try {
+    const saved = await props.sdk.kv.get<Settings>("settings");
+    if (saved) {
+      settings.value = { ...settings.value, ...saved };
+    }
+  } catch {
+    loadError.value = true;
+  } finally {
+    loading.value = false;
   }
-});
+};
+
+onMounted(loadSettings);
 
 const save = async () => {
+  if (loading.value || loadError.value) {
+    return;
+  }
+
   await props.sdk.kv.set("settings", settings.value);
   props.sdk.window.showToast("Settings saved", { variant: "success" });
 };
 
 const reset = () => {
+  if (loading.value || loadError.value) {
+    return;
+  }
+
   settings.value = { ...defaultSettings };
   save();
 };
@@ -220,10 +270,17 @@ const reset = () => {
   <div class="flex flex-col gap-6 p-6">
     <h2 class="text-xl font-bold">Advanced Plugin Settings</h2>
 
+    <p v-if="loadError">Could not load settings.</p>
+    <Button v-if="loadError" label="Retry" @click="loadSettings" />
+
     <div class="flex flex-col gap-4">
       <label class="flex items-center justify-between">
         Enable Plugin
-        <Checkbox v-model="settings.enabled" binary />
+        <Checkbox
+          v-model="settings.enabled"
+          binary
+          :disabled="loading || loadError"
+        />
       </label>
 
       <label class="flex flex-col gap-2 font-medium">
@@ -231,23 +288,43 @@ const reset = () => {
         <Select
           v-model="settings.theme"
           :options="['light', 'dark', 'auto']"
+          :disabled="loading || loadError"
         />
       </label>
 
       <label class="flex flex-col gap-2 font-medium">
         Timeout (ms): {{ settings.timeout }}
-        <InputNumber v-model="settings.timeout" :min="1000" :max="30000" :step="1000" />
+        <InputNumber
+          v-model="settings.timeout"
+          :min="1000"
+          :max="30000"
+          :step="1000"
+          :disabled="loading || loadError"
+        />
       </label>
 
       <label class="flex items-center justify-between">
         Enable Notifications
-        <Checkbox v-model="settings.notifications" binary />
+        <Checkbox
+          v-model="settings.notifications"
+          binary
+          :disabled="loading || loadError"
+        />
       </label>
     </div>
 
     <div class="flex gap-2">
-      <Button label="Save" @click="save" />
-      <Button label="Reset to Defaults" severity="secondary" @click="reset" />
+      <Button
+        label="Save"
+        :disabled="loading || loadError"
+        @click="save"
+      />
+      <Button
+        label="Reset to Defaults"
+        severity="secondary"
+        :disabled="loading || loadError"
+        @click="reset"
+      />
     </div>
   </div>
 </template>
