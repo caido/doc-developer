@@ -16,6 +16,10 @@ Stored data needs to be JSON serializable.
 Although frontend storage actually exists in the backend, it is inaccessible by the backend component. To share data with the backend component of a plugin, you will need to [create and call a custom function](/plugins/guides/rpc.md).
 :::
 
+::: info
+Frontend storage is shared across projects. To namespace values by project ID, see [Make Your Plugin Multi-Project Aware](/plugins/guides/projects.md).
+:::
+
 ## User Preferences
 
 To demonstrate its usage, let's create a frontend interface that offers light and dark theme options.

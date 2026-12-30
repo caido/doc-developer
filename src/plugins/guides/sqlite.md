@@ -8,6 +8,10 @@ SQLite is a lightweight database engine made available via a small library. It r
 
 The `sdk.meta.db()` utility provides a SQLite database specific to your plugin. You can view the location of the generated file using `sdk.meta.path()`:
 
+::: info
+This database is shared across projects. To keep records isolated, see [Make Your Plugin Multi-Project Aware](/plugins/guides/projects.md).
+:::
+
 ``` ts
 const db = await sdk.meta.db();
 

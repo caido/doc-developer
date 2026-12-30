@@ -8,6 +8,10 @@ This can be accomplished using the three event handlers provided by the SDK:
 
 An event will be triggered when the active [Project](https://docs.caido.io/app/quickstart/workspace) changes.
 
+::: info
+To isolate plugin state and storage by project, see [Make Your Plugin Multi-Project Aware](/plugins/guides/projects.md).
+:::
+
 ### /packages/backend/src/index.ts
 
 ``` ts

@@ -74,6 +74,8 @@ We highly recommend looking at existing plugins in the [Community Store](https:/
 
 There are also a few guides available on this site to help you get started.
 
+If your plugin stores data, read [Make Your Plugin Multi-Project Aware](/plugins/guides/projects.md) so records stay isolated when users switch projects.
+
 ::: tip
 [Learn how to leverage AI tools to build Caido plugins.](./vibe_coding.md)
 :::
