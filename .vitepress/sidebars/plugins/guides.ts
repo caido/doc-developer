@@ -200,6 +200,10 @@ export const guidesSidebar: DefaultTheme.SidebarItem[] = [
             text: "Use Environment Variables",
             link: "/plugins/guides/env",
           },
+          {
+            text: "Make Your Plugin Multi-Project Aware",
+            link: "/plugins/guides/projects",
+          },
         ],
       },
       {

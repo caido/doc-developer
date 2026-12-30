@@ -178,6 +178,10 @@ The Vue component uses reactive refs for the input values and result. When the b
 For additional documentation on creating a page - click [here](/plugins/guides/page.md).
 :::
 
+::: info
+The frontend Projects SDK cannot read the current project directly. Expose a backend function and call it from the frontend, as shown in [Make Your Plugin Multi-Project Aware](/plugins/guides/projects.md).
+:::
+
 ## The Result
 
 <img alt="Calling the API." src="/_images/api_register_function.png" center/>

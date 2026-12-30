@@ -40,6 +40,10 @@ handler.stop();
 ```
 
 ::: info
+To isolate plugin state and storage by project, see [Make Your Plugin Multi-Project Aware](/plugins/guides/projects.md).
+:::
+
+::: info
 All event subscription methods return a `ListenerHandle` with a `stop()` method. Call `stop()` when your plugin is unloaded to prevent memory leaks.
 :::
 
