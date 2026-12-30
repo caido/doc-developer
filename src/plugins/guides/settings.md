@@ -79,6 +79,8 @@ Currently, the Settings SDK provides one slot:
 
 This example creates a basic settings page with a text input and save button. Define the `settings` key during plugin initialization, then load and save it from the Vue component.
 
+Call `sdk.kv.define()` only once per key. The frontend call below is for plugins without a backend. If the backend already defines `settings`, omit this call. See [Storing Plugin Settings](/plugins/guides/kv.md).
+
 ```ts
 import { SettingsSlot } from "@caido/sdk-frontend";
 import type { Caido } from "@caido/sdk-frontend";
@@ -174,6 +176,8 @@ const save = async () => {
 ### Advanced Settings with Multiple Options
 
 This example creates a settings page with multiple configuration options and persists the whole object under one exportable key.
+
+Call `sdk.kv.define()` only once per key. The frontend call below is for plugins without a backend. If the backend already defines `settings`, omit this call.
 
 ```ts
 import { SettingsSlot } from "@caido/sdk-frontend";

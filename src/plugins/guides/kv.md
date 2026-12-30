@@ -147,7 +147,26 @@ sdk.kv.on("delete", (key) => {
 
 This example adds a custom settings page and saves the form values with `sdk.kv`. The inputs stay disabled until the initial read succeeds, and a retry path is shown if loading fails.
 
-The frontend `init` function registers the settings page. Define the key here if the plugin has no backend. The file is `packages/frontend/src/index.ts`.
+The frontend `init` function registers the settings page. The backend example below defines the `settings` key. Call `define()` only once per key. The file is `packages/frontend/src/index.ts`.
+
+```ts
+import { SettingsSlot } from "@caido/sdk-frontend";
+import type { Caido } from "@caido/sdk-frontend";
+
+import SettingsPage from "./views/SettingsPage.vue";
+
+export const init = (sdk: Caido) => {
+  sdk.settings.addToSlot(SettingsSlot.PluginsSection, {
+    type: "Custom",
+    name: "My Plugin",
+    definition: {
+      component: SettingsPage,
+    },
+  });
+};
+```
+
+If the plugin has no backend, define the key in this frontend `init` function instead. The file is `packages/frontend/src/index.ts`.
 
 ```ts
 import { SettingsSlot } from "@caido/sdk-frontend";
